@@ -8,6 +8,10 @@
 
 ---
 
+![Workflow Visual Builder — Agency Content Pipeline](docs/workflow-visual.png)
+
+---
+
 ## What is this?
 
 AI Agent Workflow Visual Script Builder is a **node-based visual scripting engine** for AI agents. Connect agents, tools, and services into automated pipelines — visually. Run them against real LLMs with a single click.

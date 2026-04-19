@@ -1,0 +1,523 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>AI Agent Workflow Visual Builder</title>
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  body {
+    background: #0f0f14;
+    font-family: 'Segoe UI', system-ui, sans-serif;
+    color: #e0e0e0;
+    width: 1280px;
+    height: 720px;
+    overflow: hidden;
+  }
+
+  .topbar {
+    background: #16161f;
+    border-bottom: 1px solid #2a2a3a;
+    padding: 10px 20px;
+    display: flex;
+    align-items: center;
+    gap: 16px;
+    height: 48px;
+  }
+  .topbar-title {
+    font-size: 13px;
+    font-weight: 600;
+    color: #00f5ff;
+    letter-spacing: 0.5px;
+  }
+  .topbar-pill {
+    font-size: 11px;
+    background: #1e1e2e;
+    border: 1px solid #2a2a3a;
+    color: #888;
+    padding: 3px 10px;
+    border-radius: 20px;
+  }
+  .topbar-pill.active { border-color: #00f5ff44; color: #00f5ff; }
+  .btn-run {
+    margin-left: auto;
+    background: #7c3aed;
+    color: #fff;
+    border: none;
+    padding: 6px 18px;
+    border-radius: 6px;
+    font-size: 12px;
+    font-weight: 600;
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+  }
+  .btn-run::before { content: '▶'; font-size: 10px; }
+
+  .layout {
+    display: flex;
+    height: calc(100% - 48px);
+  }
+
+  /* LEFT PALETTE */
+  .palette {
+    width: 180px;
+    background: #13131c;
+    border-right: 1px solid #2a2a3a;
+    padding: 12px 8px;
+    flex-shrink: 0;
+  }
+  .palette-section {
+    font-size: 10px;
+    text-transform: uppercase;
+    letter-spacing: 1px;
+    color: #555;
+    margin-bottom: 8px;
+    padding: 0 6px;
+  }
+  .palette-node {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 8px 10px;
+    border-radius: 6px;
+    font-size: 12px;
+    color: #aaa;
+    cursor: grab;
+    margin-bottom: 4px;
+    border: 1px solid transparent;
+    transition: all 0.15s;
+  }
+  .palette-node:hover { background: #1e1e2e; }
+  .palette-dot {
+    width: 10px; height: 10px;
+    border-radius: 50%;
+    flex-shrink: 0;
+  }
+  .dot-agent   { background: #00f5ff; box-shadow: 0 0 6px #00f5ff88; }
+  .dot-service { background: #7c3aed; box-shadow: 0 0 6px #7c3aed88; }
+  .dot-notify  { background: #10b981; box-shadow: 0 0 6px #10b98188; }
+  .dot-wait    { background: #f59e0b; box-shadow: 0 0 6px #f59e0b88; }
+  .dot-trigger { background: #f43f5e; box-shadow: 0 0 6px #f43f5e88; }
+
+  /* CANVAS */
+  .canvas-wrap {
+    flex: 1;
+    position: relative;
+    background:
+      radial-gradient(ellipse at 20% 30%, #1a0a2e22 0%, transparent 60%),
+      radial-gradient(ellipse at 80% 70%, #0a1a2e22 0%, transparent 60%),
+      #0f0f14;
+    background-size: cover;
+    overflow: hidden;
+  }
+
+  /* Grid dots */
+  .canvas-wrap::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    background-image:
+      radial-gradient(circle, #ffffff0a 1px, transparent 1px);
+    background-size: 32px 32px;
+    pointer-events: none;
+  }
+
+  /* NODES */
+  .node {
+    position: absolute;
+    background: #16161f;
+    border: 1px solid #2a2a3a;
+    border-radius: 10px;
+    padding: 0;
+    width: 180px;
+    box-shadow: 0 4px 24px #00000066;
+    transition: box-shadow 0.2s;
+  }
+  .node:hover { box-shadow: 0 4px 32px #00000099; }
+
+  .node-header {
+    padding: 9px 12px 8px;
+    border-radius: 9px 9px 0 0;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    border-bottom: 1px solid #2a2a3a;
+  }
+  .node-type-badge {
+    font-size: 9px;
+    text-transform: uppercase;
+    letter-spacing: 0.8px;
+    font-weight: 700;
+    padding: 2px 7px;
+    border-radius: 20px;
+    margin-left: auto;
+  }
+
+  .node-body { padding: 10px 12px; }
+  .node-name { font-size: 13px; font-weight: 600; color: #e0e0e0; line-height: 1.2; }
+  .node-sub  { font-size: 10px; color: #666; margin-top: 3px; }
+  .node-tag  {
+    display: inline-block;
+    font-size: 10px;
+    background: #1e1e2e;
+    border: 1px solid #2a2a3a;
+    color: #888;
+    padding: 2px 7px;
+    border-radius: 4px;
+    margin-top: 6px;
+  }
+
+  /* Port dots */
+  .port {
+    position: absolute;
+    width: 12px; height: 12px;
+    border-radius: 50%;
+    border: 2px solid #0f0f14;
+    top: 50%;
+    transform: translateY(-50%);
+  }
+  .port-out { right: -6px; }
+  .port-in  { left: -6px; }
+
+  /* Node color themes */
+  .node-agent .node-header { background: linear-gradient(135deg, #00f5ff11, #00f5ff06); }
+  .node-agent .node-header .node-icon { color: #00f5ff; font-size: 16px; }
+  .node-agent .node-type-badge { background: #00f5ff15; color: #00f5ff; border: 1px solid #00f5ff30; }
+  .node-agent .port { background: #00f5ff; box-shadow: 0 0 6px #00f5ffaa; }
+  .node-agent { border-color: #00f5ff22; }
+
+  .node-trigger .node-header { background: linear-gradient(135deg, #f43f5e11, #f43f5e06); }
+  .node-trigger .node-header .node-icon { color: #f43f5e; font-size: 16px; }
+  .node-trigger .node-type-badge { background: #f43f5e15; color: #f43f5e; border: 1px solid #f43f5e30; }
+  .node-trigger .port { background: #f43f5e; box-shadow: 0 0 6px #f43f5eaa; }
+  .node-trigger { border-color: #f43f5e22; }
+
+  .node-service .node-header { background: linear-gradient(135deg, #7c3aed11, #7c3aed06); }
+  .node-service .node-header .node-icon { color: #7c3aed; font-size: 16px; }
+  .node-service .node-type-badge { background: #7c3aed15; color: #b794f4; border: 1px solid #7c3aed30; }
+  .node-service .port { background: #7c3aed; box-shadow: 0 0 6px #7c3aedaa; }
+  .node-service { border-color: #7c3aed22; }
+
+  .node-notify .node-header { background: linear-gradient(135deg, #10b98111, #10b98106); }
+  .node-notify .node-header .node-icon { color: #10b981; font-size: 16px; }
+  .node-notify .node-type-badge { background: #10b98115; color: #10b981; border: 1px solid #10b98130; }
+  .node-notify .port { background: #10b981; box-shadow: 0 0 6px #10b981aa; }
+  .node-notify { border-color: #10b98122; }
+
+  .node-wait .node-header { background: linear-gradient(135deg, #f59e0b11, #f59e0b06); }
+  .node-wait .node-header .node-icon { color: #f59e0b; font-size: 16px; }
+  .node-wait .node-type-badge { background: #f59e0b15; color: #f59e0b; border: 1px solid #f59e0b30; }
+  .node-wait .port { background: #f59e0b; box-shadow: 0 0 6px #f59e0baa; }
+  .node-wait { border-color: #f59e0b22; }
+
+  /* SVG wires */
+  .wires { position: absolute; inset: 0; pointer-events: none; }
+
+  /* Right panel */
+  .inspector {
+    width: 200px;
+    background: #13131c;
+    border-left: 1px solid #2a2a3a;
+    padding: 14px 12px;
+    flex-shrink: 0;
+  }
+  .inspector-title {
+    font-size: 10px;
+    text-transform: uppercase;
+    letter-spacing: 1px;
+    color: #555;
+    margin-bottom: 12px;
+  }
+  .insp-field { margin-bottom: 10px; }
+  .insp-label { font-size: 10px; color: #666; margin-bottom: 4px; }
+  .insp-value {
+    font-size: 11px;
+    color: #ccc;
+    background: #1e1e2e;
+    border: 1px solid #2a2a3a;
+    border-radius: 5px;
+    padding: 5px 8px;
+  }
+  .insp-value.highlight {
+    border-color: #00f5ff33;
+    color: #00f5ff;
+  }
+
+  /* Status bar */
+  .statusbar {
+    position: absolute;
+    bottom: 0; left: 0; right: 0;
+    background: #0d0d16;
+    border-top: 1px solid #2a2a3a;
+    height: 28px;
+    display: flex;
+    align-items: center;
+    padding: 0 16px;
+    gap: 16px;
+    font-size: 11px;
+    color: #555;
+  }
+  .status-dot {
+    width: 7px; height: 7px;
+    border-radius: 50%;
+    background: #10b981;
+    box-shadow: 0 0 6px #10b981aa;
+  }
+  .status-running { color: #10b981; }
+
+  /* Workflow label */
+  .workflow-label {
+    position: absolute;
+    top: 16px; left: 16px;
+    font-size: 11px;
+    color: #444;
+    font-style: italic;
+  }
+</style>
+</head>
+<body>
+
+<!-- TOP BAR -->
+<div class="topbar">
+  <div class="topbar-title">⚡ SOP Visual Script Builder</div>
+  <div class="topbar-pill active">agency-content-pipeline</div>
+  <div class="topbar-pill">microstock-daily</div>
+  <div class="topbar-pill">npc-morning-brief</div>
+  <button class="btn-run">Run Workflow</button>
+</div>
+
+<div class="layout">
+
+  <!-- PALETTE -->
+  <div class="palette">
+    <div class="palette-section">Step Types</div>
+    <div class="palette-node"><div class="palette-dot dot-trigger"></div>Trigger</div>
+    <div class="palette-node"><div class="palette-dot dot-agent"></div>Agent</div>
+    <div class="palette-node"><div class="palette-dot dot-service"></div>Service</div>
+    <div class="palette-node"><div class="palette-dot dot-notify"></div>Notify</div>
+    <div class="palette-node"><div class="palette-dot dot-wait"></div>Wait</div>
+
+    <div class="palette-section" style="margin-top:16px">Templates</div>
+    <div class="palette-node" style="border-color:#00f5ff22; color:#00f5ff; font-size:11px">Agency Pipeline</div>
+    <div class="palette-node" style="font-size:11px">Microstock Daily</div>
+    <div class="palette-node" style="font-size:11px">Morning Brief</div>
+    <div class="palette-node" style="font-size:11px">YouTube Bot</div>
+    <div class="palette-node" style="font-size:11px">Sidix Training</div>
+  </div>
+
+  <!-- CANVAS -->
+  <div class="canvas-wrap" id="canvas">
+    <div class="workflow-label">Agency Content Pipeline — 7 steps</div>
+
+    <!-- SVG WIRES -->
+    <svg class="wires" id="wires"></svg>
+
+    <!-- NODE 1: Trigger -->
+    <div class="node node-trigger" id="n1" style="left:16px; top:215px">
+      <div class="node-header">
+        <span class="node-icon">⚡</span>
+        <span style="font-size:12px; font-weight:600; color:#e0e0e0">Manual Trigger</span>
+        <span class="node-type-badge">TRIGGER</span>
+      </div>
+      <div class="node-body">
+        <div class="node-sub">Starts when Run is clicked</div>
+        <span class="node-tag">{{brief}}</span>
+      </div>
+      <div class="port port-out" style="background:#f43f5e; box-shadow:0 0 6px #f43f5eaa"></div>
+    </div>
+
+    <!-- NODE 2: Agent Sari -->
+    <div class="node node-agent" id="n2" style="left:220px; top:110px">
+      <div class="node-header">
+        <span class="node-icon">🤖</span>
+        <span style="font-size:12px; font-weight:600; color:#e0e0e0">Sari</span>
+        <span class="node-type-badge">AGENT</span>
+      </div>
+      <div class="node-body">
+        <div class="node-name">Strategy Analysis</div>
+        <div class="node-sub">Chief Strategy Officer</div>
+        <span class="node-tag">Analyze: {{brief}}</span>
+      </div>
+      <div class="port port-in" style="background:#00f5ff; box-shadow:0 0 6px #00f5ffaa"></div>
+      <div class="port port-out" style="background:#00f5ff; box-shadow:0 0 6px #00f5ffaa"></div>
+    </div>
+
+    <!-- NODE 3: Agent Dewi -->
+    <div class="node node-agent" id="n3" style="left:220px; top:320px">
+      <div class="node-header">
+        <span class="node-icon">🤖</span>
+        <span style="font-size:12px; font-weight:600; color:#e0e0e0">Dewi</span>
+        <span class="node-type-badge">AGENT</span>
+      </div>
+      <div class="node-body">
+        <div class="node-name">Creative Direction</div>
+        <div class="node-sub">Creative Director</div>
+        <span class="node-tag">Visual: {{s2.output}}</span>
+      </div>
+      <div class="port port-in" style="background:#00f5ff; box-shadow:0 0 6px #00f5ffaa"></div>
+      <div class="port port-out" style="background:#00f5ff; box-shadow:0 0 6px #00f5ffaa"></div>
+    </div>
+
+    <!-- NODE 4: Service Generate -->
+    <div class="node node-service" id="n4" style="left:430px; top:110px">
+      <div class="node-header">
+        <span class="node-icon">⚙️</span>
+        <span style="font-size:12px; font-weight:600; color:#e0e0e0">AI Image Gen</span>
+        <span class="node-type-badge">SERVICE</span>
+      </div>
+      <div class="node-body">
+        <div class="node-name">Generate Visuals</div>
+        <div class="node-sub">microstock · generate</div>
+        <span class="node-tag">Pollinations → Flux</span>
+      </div>
+      <div class="port port-in" style="background:#7c3aed; box-shadow:0 0 6px #7c3aedaa"></div>
+      <div class="port port-out" style="background:#7c3aed; box-shadow:0 0 6px #7c3aedaa"></div>
+    </div>
+
+    <!-- NODE 5: Agent Penulis -->
+    <div class="node node-agent" id="n5" style="left:430px; top:320px">
+      <div class="node-header">
+        <span class="node-icon">🤖</span>
+        <span style="font-size:12px; font-weight:600; color:#e0e0e0">Penulis</span>
+        <span class="node-type-badge">AGENT</span>
+      </div>
+      <div class="node-body">
+        <div class="node-name">Write Copy</div>
+        <div class="node-sub">Content Writer</div>
+        <span class="node-tag">Caption + script</span>
+      </div>
+      <div class="port port-in" style="background:#00f5ff; box-shadow:0 0 6px #00f5ffaa"></div>
+      <div class="port port-out" style="background:#00f5ff; box-shadow:0 0 6px #00f5ffaa"></div>
+    </div>
+
+    <!-- NODE 6: Service Backlog -->
+    <div class="node node-service" id="n6" style="left:635px; top:215px">
+      <div class="node-header">
+        <span class="node-icon">⚙️</span>
+        <span style="font-size:12px; font-weight:600; color:#e0e0e0">Content Backlog</span>
+        <span class="node-type-badge">SERVICE</span>
+      </div>
+      <div class="node-body">
+        <div class="node-name">Queue Posts</div>
+        <div class="node-sub">content-backlog · add</div>
+        <span class="node-tag">IG · TikTok · FB</span>
+      </div>
+      <div class="port port-in" style="background:#7c3aed; box-shadow:0 0 6px #7c3aedaa"></div>
+      <div class="port port-out" style="background:#7c3aed; box-shadow:0 0 6px #7c3aedaa"></div>
+    </div>
+
+    <!-- NODE 7: Notify Done -->
+    <div class="node node-notify" id="n7" style="left:820px; top:215px">
+      <div class="node-header">
+        <span class="node-icon">🔔</span>
+        <span style="font-size:12px; font-weight:600; color:#e0e0e0">Pipeline Done</span>
+        <span class="node-type-badge">NOTIFY</span>
+      </div>
+      <div class="node-body">
+        <div class="node-name">Notify Owner</div>
+        <div class="node-sub">pipeline:done → inbox</div>
+        <span class="node-tag">{{s5.output}}</span>
+      </div>
+      <div class="port port-in" style="background:#10b981; box-shadow:0 0 6px #10b981aa"></div>
+    </div>
+
+  </div><!-- canvas -->
+
+  <!-- INSPECTOR -->
+  <div class="inspector">
+    <div class="inspector-title">Inspector</div>
+    <div class="insp-field">
+      <div class="insp-label">SELECTED NODE</div>
+      <div class="insp-value highlight">Sari — Agent</div>
+    </div>
+    <div class="insp-field">
+      <div class="insp-label">AGENT ID</div>
+      <div class="insp-value">sari</div>
+    </div>
+    <div class="insp-field">
+      <div class="insp-label">MODEL</div>
+      <div class="insp-value">claude-haiku-4-5</div>
+    </div>
+    <div class="insp-field">
+      <div class="insp-label">INPUT</div>
+      <div class="insp-value">Analyze brief: {{brief}}</div>
+    </div>
+    <div class="insp-field">
+      <div class="insp-label">OUTPUT VAR</div>
+      <div class="insp-value">{{s2.output}}</div>
+    </div>
+    <div class="insp-field">
+      <div class="insp-label">STATUS</div>
+      <div class="insp-value" style="color:#10b981; border-color:#10b98133">✓ completed</div>
+    </div>
+
+    <div style="margin-top:20px; padding-top:14px; border-top:1px solid #2a2a3a">
+      <div class="inspector-title">Run Log</div>
+      <div style="font-size:10px; color:#555; line-height:1.8">
+        <span style="color:#10b981">✓</span> trigger: start<br>
+        <span style="color:#10b981">✓</span> sari: done (1.2s)<br>
+        <span style="color:#10b981">✓</span> dewi: done (0.9s)<br>
+        <span style="color:#f59e0b">⟳</span> generate: running…<br>
+        <span style="color:#444">○</span> penulis: waiting<br>
+        <span style="color:#444">○</span> backlog: waiting<br>
+        <span style="color:#444">○</span> notify: waiting
+      </div>
+    </div>
+  </div>
+
+</div><!-- layout -->
+
+<script>
+// Draw curved SVG wires between nodes
+function getNodeCenter(el, side) {
+  const r = el.getBoundingClientRect();
+  const cr = document.getElementById('canvas').getBoundingClientRect();
+  const x = r.left - cr.left + (side === 'out' ? r.width : 0);
+  const y = r.top - cr.top + r.height / 2;
+  return { x, y };
+}
+
+function drawWire(svg, x1, y1, x2, y2, color) {
+  const dx = Math.abs(x2 - x1) * 0.55;
+  const path = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+  const d = `M ${x1} ${y1} C ${x1+dx} ${y1}, ${x2-dx} ${y2}, ${x2} ${y2}`;
+  path.setAttribute('d', d);
+  path.setAttribute('stroke', color);
+  path.setAttribute('stroke-width', '2');
+  path.setAttribute('fill', 'none');
+  path.setAttribute('opacity', '0.7');
+  svg.appendChild(path);
+
+  // Glow
+  const glow = path.cloneNode();
+  glow.setAttribute('stroke-width', '6');
+  glow.setAttribute('opacity', '0.15');
+  svg.insertBefore(glow, path);
+}
+
+window.addEventListener('load', () => {
+  const svg = document.getElementById('wires');
+  svg.setAttribute('width', document.getElementById('canvas').offsetWidth);
+  svg.setAttribute('height', document.getElementById('canvas').offsetHeight);
+
+  const wires = [
+    ['n1','n2','out','in','#f43f5e'],
+    ['n1','n3','out','in','#f43f5e'],
+    ['n2','n4','out','in','#00f5ff'],
+    ['n3','n5','out','in','#00f5ff'],
+    ['n4','n6','out','in','#7c3aed'],
+    ['n5','n6','out','in','#7c3aed'],
+    ['n6','n7','out','in','#7c3aed'],
+  ];
+
+  wires.forEach(([from, to, side1, side2, color]) => {
+    const a = getNodeCenter(document.getElementById(from), side1);
+    const b = getNodeCenter(document.getElementById(to), side2);
+    drawWire(svg, a.x, a.y, b.x, b.y, color);
+  });
+});
+</script>
+</body>
+</html>
